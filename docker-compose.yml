@@ -1,0 +1,93 @@
+# Sobe o ambiente completo: banco PostgreSQL, serviço de IA (Python), API (Java/Spring Boot) e front-end (Next.js).
+# Copie .env.example para .env e preencha as senhas antes de rodar: docker compose up --build
+name: nutria
+
+x-seguranca: &seguranca
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: nutria
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      NUTRIA_MIGRATOR_PASSWORD: ${DB_MIGRATOR_PASSWORD:?defina DB_MIGRATOR_PASSWORD no .env}
+      NUTRIA_APP_PASSWORD: ${DB_APP_PASSWORD:?defina DB_APP_PASSWORD no .env}
+    volumes:
+      - db-dados:/var/lib/postgresql/data
+      - ./infra/postgres:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d nutria"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  ia:
+    <<: *seguranca
+    build: ./ia-service
+    environment:
+      IA_CHAVE: ${IA_CHAVE:?defina IA_CHAVE no .env}
+    read_only: true
+    tmpfs:
+      - /tmp
+
+  backend:
+    <<: *seguranca
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+      ia:
+        condition: service_started
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
+      DB_URL: jdbc:postgresql://db:5432/nutria
+      DB_APP_USER: nutria_app
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD}
+      DB_MIGRATOR_USER: nutria_migrator
+      DB_MIGRATOR_PASSWORD: ${DB_MIGRATOR_PASSWORD}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      IA_URL: http://ia:8000
+      IA_CHAVE: ${IA_CHAVE}
+      MAIL_MODO: ${MAIL_MODO:-smtp}
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USER: ${MAIL_USER:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-nao-responda@nutria.local}
+    volumes:
+      - fotos:/app/dados
+    read_only: true
+    tmpfs:
+      - /tmp
+
+  frontend:
+    <<: *seguranca
+    build:
+      context: ./frontend
+      args:
+        BACKEND_URL: http://backend:8080
+        MODO_DEMO: ${MODO_DEMO:-false}
+    environment:
+      CONFIAR_PROXY_REVERSO: ${CONFIAR_PROXY_REVERSO:-false}
+    depends_on:
+      - backend
+    ports:
+      - "127.0.0.1:3000:3000"
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/.next/cache
+
+volumes:
+  db-dados:
+  fotos:

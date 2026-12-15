@@ -1,0 +1,20 @@
+# Perfil de desenvolvimento local. Nunca use este perfil em produção:
+# ele carrega dados de demonstração e exibe os links de e-mail no log.
+spring:
+  datasource:
+    password: ${DB_APP_PASSWORD:nutria_app_dev}
+  flyway:
+    locations: classpath:db/migration,classpath:db/dev
+    password: ${DB_MIGRATOR_PASSWORD:nutria_migrator_dev}
+
+server:
+  servlet:
+    session:
+      cookie:
+        secure: ${COOKIE_SECURE:false}
+
+nutria:
+  cookie-secure: ${COOKIE_SECURE:false}
+  mail:
+    # log = link aparece no log; smtp = envia e-mail de verdade (configure MAIL_* no .env)
+    modo: ${MAIL_MODO:log}
