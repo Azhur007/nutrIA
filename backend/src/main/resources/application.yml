@@ -1,0 +1,79 @@
+spring:
+  application:
+    name: nutria
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/nutria}
+    username: ${DB_APP_USER:nutria_app}
+    password: ${DB_APP_PASSWORD}
+    hikari:
+      maximum-pool-size: 10
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    user: ${DB_MIGRATOR_USER:nutria_migrator}
+    password: ${DB_MIGRATOR_PASSWORD}
+    validate-on-migrate: true
+    clean-disabled: true
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 32MB
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USER:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.starttls.required: true
+
+server:
+  port: 8080
+  forward-headers-strategy: native
+  tomcat:
+    connection-timeout: 15s
+  error:
+    include-stacktrace: never
+    include-message: never
+    include-binding-errors: never
+    include-exception: false
+    whitelabel:
+      enabled: false
+  servlet:
+    session:
+      timeout: 30m
+      tracking-modes: cookie
+      cookie:
+        name: NUTRIA_SESSION
+        http-only: true
+        secure: ${COOKIE_SECURE:true}
+        same-site: strict
+        path: /
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+  health:
+    mail:
+      enabled: false
+
+nutria:
+  frontend-url: ${FRONTEND_URL:http://localhost:3000}
+  storage-dir: ${STORAGE_DIR:./dados}
+  cookie-secure: ${COOKIE_SECURE:true}
+  mail:
+    modo: ${MAIL_MODO:smtp}
+    remetente: ${MAIL_FROM:nao-responda@nutria.local}
+  ia:
+    url: ${IA_URL:http://localhost:8000}
+    chave: ${IA_CHAVE:}
+
+logging:
+  level:
+    root: INFO
